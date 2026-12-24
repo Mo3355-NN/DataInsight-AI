@@ -137,7 +137,7 @@ def parse_analysis_instruction(user_input, available_columns=None):
 
     # 识别用户指定的排名数量
     top_n_match = re.search(
-        r"(?:前|取前|TOP\s*)(\d+)\s*(?:名|个|条)?",
+        r"(?:取前|前|TOP)\s*(\d+)\s*(?:名|个|条)?",
         user_input,
         re.IGNORECASE
     )

@@ -138,6 +138,8 @@ DataInsight-AI/
 ├── outputs/                    # 分析结果输出目录
 ├── tests/                      # 自动化测试目录
 ├── utils/                      # 通用工具模块
+├── .streamlit/                 # Streamlit 项目配置
+│   └── config.toml             # 主题、字体、图表配色与页面间距
 │
 ├── main.py                     # Streamlit 应用入口
 ├── requirements.txt            # 项目依赖配置
@@ -206,9 +208,9 @@ http://localhost:8501
 
 ![项目首页](screenshots/01_home.png)
 
-### 7.2 数据质量检测
+### 7.2 数据概览与质量检测
 
-![数据质量检测](screenshots/02_data_quality.png)
+![数据概览与质量检测](screenshots/02_data_quality.png)
 
 ### 7.3 多条件数据筛选
 
@@ -221,6 +223,12 @@ http://localhost:8501
 ### 7.5 AI 自然语言分析
 
 ![AI 自然语言分析](screenshots/05_ai_analysis.png)
+
+### 7.6 深色主题
+
+![深色主题](screenshots/06_dark_theme.png)
+
+可在右上角菜单 **Settings → Theme** 中切换浅色、深色或跟随系统。
 
 ## 八、项目技术特点
 
@@ -261,13 +269,22 @@ http://localhost:8501
 
 ### 5. 文件读取缓存
 
-使用 Streamlit `st.cache_data` 缓存上传文件的解析结果，避免每次页面交互都重新读取 Excel。以本地测试的 `Online Retail.xlsx` 为例，首次加载约 25 秒，缓存命中后的重跑约 0.5 秒；实际耗时取决于机器配置。
+使用 Streamlit `st.cache_data` 缓存上传文件的解析结果，避免每次页面交互都重新读取 Excel。数据质量分析结果同样按文件 ID 缓存，减少大表的重复计算。以本地测试的 `Online Retail.xlsx` 为例，首次加载约 25 秒，缓存命中后的重跑约 0.5 秒；实际耗时取决于机器配置。
 
 ### 6. 导出兼容性
 
 - CSV 使用 UTF-8 BOM 编码，便于 Excel 直接识别中文
 - Excel 导出使用 `openpyxl`
 - TXT 报告同样使用 UTF-8 BOM 编码
+
+### 7. 界面与主题
+
+- 使用 Streamlit 官方主题配置，实现 shadcn / BI Dashboard 风格的浅色与深色双主题
+- 主工作区按「数据概览 / 数据筛选 / 分组统计 / AI 分析」标签页组织，减少长页面滚动
+- 可在右上角菜单 **Settings → Theme** 切换浅色、深色或跟随系统
+- 使用指标卡、卡片式结果区和 Material Symbols 图标，统一圆角、间距与图表配色
+- 页面布局响应式适配手机、平板和桌面
+- 所有图表与数据表均补充无障碍 `alt` 描述
 
 ## 九、后续规划
 
