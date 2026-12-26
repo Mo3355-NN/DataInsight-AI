@@ -61,10 +61,10 @@ def generate_analysis_report(
         - lowest_row[value_column]
     )
 
-    # 按统计值从高到低排序，取前5名
+    # 按统计值降序排列；统计值相同时，按分组字段升序排列
     top_5 = result.sort_values(
-        by=value_column,
-        ascending=False
+        by=[value_column, group_column],
+        ascending=[False, True]
     ).head(5)
 
     # 计算全部分组统计值之和
@@ -99,7 +99,7 @@ def generate_analysis_report(
             percentage = group_value / total_value * 100
 
             ranking_report += (
-                f"第{index}名：{group_name}，"
+                f"    第{index}名：{group_name}，"
                 f"统计值：{group_value:.2f}，"
                 f"占比：{percentage:.2f}%\n"
             )
@@ -107,7 +107,7 @@ def generate_analysis_report(
         # 占比不能计算时，只显示排名和统计值
         else:
             ranking_report += (
-                f"第{index}名：{group_name}，"
+                f"    第{index}名：{group_name}，"
                 f"统计值：{group_value:.2f}\n"
             )
 
@@ -132,7 +132,7 @@ def generate_analysis_report(
     各分组统计值平均水平：{average_value:.2f}
 
     三、TOP 5 分组排名
-    {ranking_report}
+{ranking_report}
     """
 
     return report

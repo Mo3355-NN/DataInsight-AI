@@ -42,10 +42,10 @@ def analyze_group_data(
         .reset_index()
     )
 
-    # 按统计结果从高到低排序
+    # 按统计值降序排列；统计值相同时，按分组字段升序排列
     result = result.sort_values(
-        by=value_column,
-        ascending=False
+        by=[value_column, group_column],
+        ascending=[False, True]
     )
 
     return result

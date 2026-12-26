@@ -9,6 +9,7 @@ from ai.instruction_parser import (
     parse_analysis_instruction,
     validate_analysis_instruction,
 )
+from ai.llm_parser import parse_with_deepseek
 from core.data_analysis import analyze_group_data
 from core.data_filter import filter_data, filter_data_multi
 from core.data_quality import analyze_data_quality
@@ -62,6 +63,15 @@ FEATURES = [
     ),
 ]
 
+DEEPSEEK_SESSION_API_KEY = "deepseek_session_api_key"
+DEEPSEEK_API_KEY_INPUT = "deepseek_api_key_input"
+
+
+def clear_deepseek_session_api_key():
+    """清除当前会话中的临时 DeepSeek API Key。"""
+    st.session_state.pop(DEEPSEEK_SESSION_API_KEY, None)
+    st.session_state.pop(DEEPSEEK_API_KEY_INPUT, None)
+
 
 def to_display_frame(data: pd.DataFrame) -> pd.DataFrame:
     """把混合类型的 object 列转为字符串，便于前端表格展示。"""
@@ -102,7 +112,7 @@ st.caption(
 )
 with st.container(horizontal=True):
     st.badge("Excel / CSV", icon=":material/table_view:", color="blue")
-    st.badge("v1.0", color="gray")
+    st.badge("v2.0", color="gray")
 
 with st.container(border=True):
     st.subheader("上传数据文件", icon=":material/upload_file:")
@@ -604,13 +614,13 @@ with stats_tab:
 
             if sort_order == "降序排列":
                 chart_data = chart_data.sort_values(
-                    by=value_column,
-                    ascending=False,
+                    by=[value_column, group_column],
+                    ascending=[False, True],
                 )
             else:
                 chart_data = chart_data.sort_values(
-                    by=value_column,
-                    ascending=True,
+                    by=[value_column, group_column],
+                    ascending=[True, True],
                 )
 
             if chart_data.empty:
@@ -619,9 +629,10 @@ with stats_tab:
                     icon=":material/info:",
                 )
             else:
+                # 获取最高统计值的分组；最高值并列时，按分组字段升序选择
                 top_row = chart_data.sort_values(
-                    by=value_column,
-                    ascending=False,
+                    by=[value_column, group_column],
+                    ascending=[False, True],
                 ).iloc[0]
                 chart_alt = (
                     f"{group_column} 分组统计，"
@@ -768,6 +779,50 @@ with ai_tab:
         "用一句中文描述分析需求，系统会解析字段、统计方法、"
         "排序方向和 TOP N。"
     )
+    with st.expander(
+        "DeepSeek API 设置（可选，仅当前会话）",
+        icon=":material/key:",
+    ):
+        st.caption(
+            "默认读取服务器 .env 配置。这里填写的 API Key 仅保存在当前"
+            "浏览器会话中，刷新或关闭页面后失效，不会写入 .env 或日志。"
+        )
+        with st.form(
+            "deepseek_api_key_form",
+            border=False,
+            clear_on_submit=True,
+        ):
+            api_key_input = st.text_input(
+                "临时 DeepSeek API Key",
+                type="password",
+                placeholder="sk-...",
+                key=DEEPSEEK_API_KEY_INPUT,
+                help="仅保存在当前 Streamlit 会话内存中，不会写入磁盘。",
+            )
+            save_api_key = st.form_submit_button(
+                "保存到当前会话",
+                icon=":material/key:",
+            )
+
+        if save_api_key:
+            cleaned_api_key = api_key_input.strip()
+            if cleaned_api_key:
+                st.session_state[DEEPSEEK_SESSION_API_KEY] = cleaned_api_key
+            else:
+                st.warning(
+                    "请输入 API Key；如需清除已保存的临时 Key，请使用下方按钮。"
+                )
+
+        if st.session_state.get(DEEPSEEK_SESSION_API_KEY):
+            st.success("当前会话已设置临时 API Key，将优先使用。")
+            st.button(
+                "清除当前会话 API Key",
+                on_click=clear_deepseek_session_api_key,
+                icon=":material/delete:",
+            )
+        else:
+            st.caption("当前未设置临时 API Key，将使用服务器 .env 配置。")
+
     with st.form("ai_analysis_form", border=True):
         ai_user_input = st.text_input(
             "分析需求",
@@ -779,7 +834,10 @@ with ai_tab:
             type="primary",
             icon=":material/auto_awesome:",
         )
-        st.caption("当前版本使用规则解析，无需配置 API 密钥。")
+        st.caption(
+            "优先使用 DeepSeek AI 动态识别数据字段；"
+            "API 不可用时自动尝试 V1.0 规则解析器。"
+        )
 
     if ai_start:
         if not ai_user_input.strip():
@@ -798,10 +856,34 @@ with ai_tab:
                         Sales=ai_df["Quantity"] * ai_df["UnitPrice"]
                     )
 
-                ai_instruction = parse_analysis_instruction(
-                    ai_user_input,
-                    ai_df.columns.tolist(),
-                )
+                # 优先使用 V2.0 DeepSeek 进行动态字段识别
+                try:
+                    ai_instruction = parse_with_deepseek(
+                        ai_user_input,
+                        ai_df,
+                        api_key_override=st.session_state.get(
+                            DEEPSEEK_SESSION_API_KEY
+                        )
+                        or None,
+                    )
+                    ai_parser_source = "DeepSeek V2.0"
+
+                except (RuntimeError, ValueError, TypeError) as llm_exc:
+
+                    # DeepSeek 不可用时，回退到 V1.0 规则解析器
+                    st.warning(
+                        f"DeepSeek 暂时不可用（{type(llm_exc).__name__}），"
+                        "正在尝试使用 V1.0 规则解析器。"
+                    )
+
+                    ai_instruction = parse_analysis_instruction(
+                        ai_user_input,
+                        ai_df.columns.tolist(),
+                    )
+
+                    ai_parser_source = "V1.0 规则解析器"
+
+                st.caption(f"本次解析方式：{ai_parser_source}")
 
                 with st.expander(
                     "AI 解析出的分析指令",

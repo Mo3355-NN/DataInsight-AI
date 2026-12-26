@@ -41,10 +41,10 @@ def execute_analysis_instruction(instruction, df, apply_top_n=True):
         # 获取排序方向
         ascending = instruction["sort_order"] == "asc"
 
-        # 按照用户指定的方向排序
+        # 按统计值排序；统计值相同时，按分组字段升序排列
         result = result.sort_values(
-            by=instruction["value_column"],
-            ascending=ascending
+            by=[instruction["value_column"], instruction["group_column"]],
+            ascending=[ascending, True]
         )
 
         # 根据用户指定的数量截取结果
@@ -73,10 +73,10 @@ def execute_analysis_instruction(instruction, df, apply_top_n=True):
             # 获取排序方向
             ascending = instruction["sort_order"] == "asc"
 
-            # 按计数结果排序
+            # 按计数结果排序；计数相同时，按分组字段升序排列
             result = result.sort_values(
-                by="Count",
-                ascending=ascending
+                by=["Count", group_column],
+                ascending=[ascending, True]
             )
 
             # 根据指定数量截取结果
@@ -100,10 +100,10 @@ def execute_analysis_instruction(instruction, df, apply_top_n=True):
             # 获取排序方向
             ascending = instruction["sort_order"] == "asc"
 
-            # 按计数结果排序
+            # 按计数结果排序；计数相同时，按分组字段升序排列
             result = result.sort_values(
-                by="Count",
-                ascending=ascending
+                by=["Count", group_column],
+                ascending=[ascending, True]
             )
 
             # 根据指定数量截取结果
